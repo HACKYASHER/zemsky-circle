@@ -449,7 +449,7 @@ io.on("connection", socket => {
     if (!room.game || room.game.phase !== "event") throw new Error("Сейчас событие недоступно для выбора.");
     if (!canControlCurrentTurn(room, player)) throw new Error("Сейчас ждём решения другого игрока.");
     const index = Number(payload.index);
-    if (!Number.isInteger(index) || index < 0 || index > 1) throw new Error("Выберите один из двух вариантов.");
+    if (!Number.isInteger(index) || index < 0 || index >= Rules.eventFor(room.game).choices.length) throw new Error("Такого варианта нет.");
     Rules.chooseEvent(room.game, index, player.name);
     touch(room); persistRooms(); emitRoom(room);
     ackWith(ack, { ok: true });

@@ -1,0 +1,95 @@
+.home-screen { position: relative; isolation: isolate; }
+.home-screen .opening, .home-screen .trail { position: relative; z-index: 1; }
+.home-options { display:flex; align-items:center; flex-wrap:wrap; gap:8px 18px; }
+#motionToggle {
+  min-height:44px; padding:0; color:#eadcbf; background:none; border:0;
+  font:13px Arial,sans-serif; text-decoration:underline; text-underline-offset:4px;
+}
+.scene-particles { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+#homeScreen > .scene-particles { z-index:0; }
+html[data-motion="on"] body:has(.home-screen:not(.hidden)):before {
+  animation: hero-breathe 16s ease-in-out infinite alternate;
+}
+@keyframes hero-breathe {
+  from { transform: scale(1.035) translate3d(-.25%,.12%,0); }
+  to { transform: scale(1.09) translate3d(.35%,-.45%,0); }
+}
+.choice-button .choice-opening {
+  align-self:stretch; border-top:1px solid #ccb78a90; margin-top:2px;
+  padding-top:8px; color:#285542!important; font-weight:700;
+}
+.choice-opening small,.special-choice > small {
+  display:block; margin-bottom:4px; color:#735426; font:700 10px/1.2 Arial,sans-serif;
+  letter-spacing:.05em; text-transform:uppercase;
+}
+.phase-card .special-choice { background:#e9efdf; border-color:#789378; }
+.choice-button .choice-requirement { color:#8c342a!important; }
+.forecast-opening {
+  background:#e5ebdc; border-left:3px solid #7b976a; border-radius:3px;
+  padding:10px 12px;
+}
+
+.story-mode .game-layout { display:block; }
+.story-mode .game-layout .left-rail,.story-mode .game-layout .right-rail,
+.story-mode .role-section-head,.story-mode #roleGrid,.story-mode #chapterDesk,.story-mode #turnBanner { display:none; }
+.story-mode #phaseCard {
+  display:grid; grid-template-columns:minmax(0,1fr) minmax(0,.82fr); gap:0;
+  padding:0; background:#122522; color:#f6edda; border:0; border-radius:12px;
+  box-shadow:0 16px 48px #37271730; overflow:hidden; isolation:isolate;
+}
+.scene-visual { position:relative; overflow:hidden; min-height:310px; isolation:isolate; background:#182a2c; }
+.scene-picture,.scene-shade { position:absolute; inset:0; }
+.scene-picture { background:center/cover no-repeat url(winter.webp); }
+.scene-storm .scene-picture { background-image:url(storm.webp); }
+.scene-council .scene-picture { background-image:url(council.webp); }
+.scene-shade { background:linear-gradient(90deg,#0000 60%,#1225228c); z-index:1; }
+.scene-storm .scene-shade { background:linear-gradient(90deg,#12233033,#12252275); }
+.scene-visual .scene-particles { z-index:2; }
+.scene-body { padding:clamp(22px,4vw,58px); align-self:center; min-width:0; border-left:1px solid #ffe3b02b; }
+.scene-kind { color:#e2bc77; font:700 11px/1.4 Arial,sans-serif; text-transform:uppercase; letter-spacing:.13em; }
+#phaseCard .scene-body h2 { color:#fff1d5; font-size:clamp(34px,4.25vw,67px); line-height:1; margin:14px 0 16px; overflow-wrap:break-word; }
+#phaseCard .scene-story { color:#eadfc8; font:clamp(15px,1.5vw,20px)/1.5 Georgia,serif; }
+#phaseCard .scene-source,#phaseCard .scene-ready { color:#c7cfc0; font:12px/1.45 Arial,sans-serif; }
+.scene-recap { color:#f1dfb6; border-top:1px solid #e7c28555; padding:12px 0 4px; }
+#phaseCard .scene-recap p { color:#dbe4d7; font:14px/1.4 Arial,sans-serif; margin:7px 0; }
+#phaseCard .scene-recap .scene-warning { color:#f6c49b; }
+.scene-controls { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:12px; }
+.scene-controls .button-primary { background:#e8c184; color:#1e3027; border-color:#f9d99e; }
+.scene-controls .button-secondary { background:#2a4b40; color:#fff4d9; border-color:#b7c3ac60; }
+.scene-ready { width:100%; }
+.scene-scores { display:flex; gap:12px 20px; flex-wrap:wrap; border-block:1px solid #e7c28540; padding:10px 0; }
+.scene-scores dt { color:#cdd6c7; font:12px Arial,sans-serif; }
+.scene-scores dd { margin:3px 0 0; font:700 23px Georgia,serif; color:#f5daaa; }
+html[data-motion="on"] .story-mode #phaseCard { animation: scene-arrive .42s cubic-bezier(.22,1,.36,1) both; }
+html[data-motion="on"] .scene-picture { animation: scene-camera 9s cubic-bezier(.2,.65,.35,1) both; }
+html[data-motion="on"] .scene-storm .scene-picture { animation-name: storm-camera; }
+html[data-motion="on"] [data-finale="victory"] .scene-shade {
+  background:radial-gradient(ellipse at 72% 26%,#ffbe4c75,transparent 57%);
+  animation: final-light 2.8s ease-out both;
+}
+html[data-motion="on"] [data-finale="council"] .scene-shade { animation: final-dim 3.4s ease-out both; }
+html[data-motion="on"] .scene-body { animation: story-appear .54s .11s cubic-bezier(.22,1,.36,1) both; }
+html[data-motion="on"] .turn-arrival { animation: story-appear .34s cubic-bezier(.22,1,.36,1) both; }
+@keyframes scene-arrive { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
+@keyframes story-appear { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:none; } }
+@keyframes scene-camera { from { transform:scale(1.02); } to { transform:scale(1.16) translate3d(-2%,1%,0); } }
+@keyframes storm-camera { from { transform:scale(1.1) translate3d(-2%,0,0); } to { transform:scale(1.18) translate3d(3%,.9%,0); } }
+@keyframes final-light { from { opacity:0; transform:scale(.8); } to { opacity:1; transform:scale(1.16); } }
+@keyframes final-dim { to { background-color:#060d10a6; } }
+html.motion-paused :is(.scene-picture,.scene-body,.scene-shade),html.motion-paused body:before { animation-play-state:paused; }
+html[data-motion="off"] { scroll-behavior:auto; }
+html[data-motion="off"] *,html[data-motion="off"] *:before,html[data-motion="off"] *:after {
+  animation:none!important; transition:none!important;
+}
+
+@media(max-width:900px) {
+  .story-mode #phaseCard { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+}
+@media(max-width:660px) {
+  .story-mode #phaseCard { grid-template-columns:minmax(0,1fr); }
+  .scene-visual { min-height:0; height:clamp(150px,35vw,230px); }
+  .scene-shade { background:linear-gradient(180deg,#0000 60%,#122522a8); }
+  .scene-body { padding:20px; border-left:0; }
+  .scene-controls { align-items:stretch; flex-direction:column; }
+  .home-options { gap:4px 12px; }
+}

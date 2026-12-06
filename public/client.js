@@ -64,7 +64,11 @@
       const change=(after-before)*(key==="threat"?-1:1);
       return '<div class="delta"><span>'+label+'</span><b class="'+(change>0?"gain":change<0?"loss":"")+'">'+before+' → '+after+'</b></div>';
     }).join("");
-    const commitment = move.debt ? "В конце следующего раунда верните " + move.debt + ". " : move.charter ? "Вы получите грамоту. " : "";
+    const commitment = move.debt ? "В конце следующего раунда верните " + move.debt + ". " :
+      move.charter ? "Вы получите грамоту. " : move.cancelDebt ? "Долг следующего раунда будет списан. " : "";
+    const opening = move.opening
+      ? '<p class="forecast-opening"><b>' + escapeHTML(openingLabel(move.opening)) + '</b><br>' + escapeHTML(move.opening.text) + '</p>'
+      : "";
     const route = copy.place!==game.place ? "Переход в пункт «"+R.ROUTE[copy.place].name+"». " : "";
     let note = copy.finished ? copy.resultReason : upkeepLesson(copy);
     if(copy.phase==="intermission"){
@@ -73,7 +77,7 @@
       note += " После расходов останется " + settled.tracks.supplies + " из 10. " + (settled.finished ? settled.resultReason : settled.chapterReport || "");
     }
     $("#decision").textContent=move.title;
-    $("#outcome").innerHTML='<p>'+escapeHTML(role ? game.edition === 2 ? move.text : actionLesson(move) : move.result)+'</p>'+rows+'<p class="learning-note">'+escapeHTML(route + commitment + note)+'</p>';
+    $("#outcome").innerHTML='<p>'+escapeHTML(role ? R.chapterFor(game) ? move.text : actionLesson(move) : move.result)+'</p>'+rows+opening+'<p class="learning-note">'+escapeHTML(route + commitment + note)+'</p>';
     openDialog("forecast");
     const turn=[game.round,game.phase,currentRoom.currentActor.roleKey,currentRoom.code].join("/");
     $("#commitMove").onclick=()=>{
@@ -122,7 +126,11 @@
     ["homeScreen", "lobbyScreen", "gameScreen"].forEach(screenId => {
       $("#" + screenId).classList.toggle("hidden", screenId !== id);
     });
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    const phaseCard = $("#phaseCard");
+    delete phaseCard.dataset.scene;
+    delete phaseCard.dataset.finale;
+    window.ZemskyMotion.stage(id === "homeScreen" ? $("#homeScreen") : null, "snow");
+    window.scrollTo(0, 0);
   }
   function setConnection(text, status) {
     const element = $("#connectionState");
@@ -371,7 +379,7 @@
   }
   function upkeepLesson(game) {
     const cost=R.upkeepCost(game);
-    const finalReserve = game.edition === 2 ? 3 : 2;
+    const finalReserve = R.chapterFor(game) ? 3 : 2;
     const needed = cost + (game.round === 6 ? finalReserve : 0);
     return "Расход лагеря при текущей угрозе — "+cost+"."+(game.tracks.threat>=4?" Включён ещё 1 запас на охрану.":"")+
       (game.debt ? " Выплата долга — " + game.debt + "." : "") +
@@ -433,48 +441,165 @@
     if (actor.left) return "Игрок " + actor.name + " вышел. Ведущий продолжит этот ход за него.";
     return "Ждём решения игрока " + actor.name + (actor.roleName ? " · роль «" + actor.roleName + "»." : ".");
   }
+  function roleName(key) {
+    return R.ROLES.find(role => role.key === key)?.name || "";
+  }
+
+  function openingLabel(opening) {
+    return roleName(opening.role) + " · " + opening.title;
+  }
+
+  function renderChoices(event, allowed) {
+    return event.choices.map((choice, index) => {
+      const opening = choice.opening
+        ? '<span class="choice-opening"><small>Откроется особый ход</small>' + escapeHTML(openingLabel(choice.opening)) + '</span>'
+        : "";
+      return '<button type="button" class="choice-button" data-choice="' + index + '" ' + (allowed ? "" : "disabled") +
+        '><b>' + escapeHTML(choice.title) + '</b><span>' + escapeHTML(choice.result) + '</span><strong>' +
+        escapeHTML(effectText(choice.effect)) + '</strong>' + opening + '</button>';
+    }).join("");
+  }
+
+  function renderActions(game, actor, allowed) {
+    return R.actionsFor(game, actor.roleKey).map(action => {
+      const requirement = action.requirement ||
+        (action.id === "sobor" ? "Нужны 2 запаса, по 4 поддержки и согласия." : "Не хватает запасов.");
+      const extra = [
+        action.placeTo !== undefined ? "Переход к пункту «" + R.ROUTE[action.placeTo].name + "»" : "",
+        action.charter ? "Грамота" : "",
+        action.cancelDebt ? "Долг списан" : ""
+      ].filter(Boolean).join(" · ");
+      return '<button type="button" class="choice-button' + (action.special ? " special-choice" : "") +
+        '" data-role="' + actor.roleKey + '" data-action="' + action.id + '" ' + (allowed && action.can ? "" : "disabled") + '>' +
+        (action.special ? '<small>Особый ход этой главы</small>' : '') +
+        '<b>' + escapeHTML(action.title) + '</b><span>' + escapeHTML(R.chapterFor(game) ? action.text : actionLesson(action)) +
+        '</span><strong>' + escapeHTML(action.note + (extra ? " · " + extra : "")) + '</strong>' +
+        (action.can ? "" : '<span class="choice-requirement">' + escapeHTML(requirement) + '</span>') + '</button>';
+    }).join("");
+  }
+
+  function chronicleControls(game) {
+    const players = currentRoom.players.filter(player => player.connected && !player.left);
+    const readyIds = game.readyIds || [];
+    const meReady = readyIds.includes(myId);
+    const label = game.round === 6 ? "Узнать исход кампании" : "Открыть следующую главу";
+    const playersReady = players.map(player => (readyIds.includes(player.id) ? "✓ " : "○ ") + player.name).join(" · ");
+    return '<button type="button" class="button button-primary" data-intermission-ready="' + !meReady + '">' +
+      (meReady ? "Жду остальных · отменить готовность" : label) + '</button>' +
+      (!solo() && isHost() && !currentRoom.allConnectedReady
+        ? '<button type="button" class="button button-secondary" data-force-continue="true">Продолжить без ожидания</button>' : '') +
+      (!solo() ? '<p class="scene-ready">' + escapeHTML(playersReady) + '</p>' : '');
+  }
+
+  function sceneArt(tone) {
+    return '<div class="scene-visual scene-' + tone + '" aria-hidden="true"><div class="scene-picture"></div><div class="scene-shade"></div></div>';
+  }
+
+  function renderChronicle(card, game) {
+    const fact = game.intermissionFact || R.BETWEEN_ROUND_FACTS[game.round - 1];
+    const settled = JSON.parse(JSON.stringify(game));
+    R.finishIntermission(settled);
+    const choice = game.eventChoice?.title;
+    const chapterReport = settled.chapterReport || (settled.finished ? settled.resultReason : "");
+    const shortage = game.edition === 3 && game.tracks.supplies < R.upkeepCost(game)
+      ? "Припасов не хватило. " + (settled.finished ? settled.resultReason : "Если это повторится в следующей главе, обоз распадётся.")
+      : "";
+    const tone = ["dawn", "storm", "council", "storm", "council", "dawn"][game.round - 1];
+    card.innerHTML = sceneArt(tone) + '<div class="scene-body"><div class="scene-kind">Хроника · глава ' + game.round + ' из 6</div>' +
+      '<h2 tabindex="-1">' + escapeHTML(fact.title) + '</h2><p class="scene-story">' + escapeHTML(fact.text) + '</p>' +
+      '<p class="scene-source">' + escapeHTML(fact.source) + '</p><div class="scene-recap"><b>Ваша партия</b>' +
+      (choice ? '<p>Совет выбрал «' + escapeHTML(choice) + '».</p>' : '') +
+      '<p>Расходы лагеря — ' + R.upkeepCost(game) + '. Остаётся запасов — ' + settled.tracks.supplies + '.</p>' +
+      (chapterReport ? '<p>' + escapeHTML(chapterReport) + '</p>' : '') +
+      (shortage ? '<p class="scene-warning">' + escapeHTML(shortage) + '</p>' : '') +
+      '</div><div id="chronicleControls" class="scene-controls"></div></div>';
+    return tone;
+  }
+
+  function renderEnding(card, game) {
+    const ending = R.endingFor(game);
+    const scores = [
+      ["Запасы", game.tracks.supplies], ["Поддержка", game.tracks.support],
+      ["Согласие", game.tracks.unity], ["Угроза", game.tracks.threat]
+    ];
+    if (R.chapterFor(game)) scores.push(["Грамоты", game.charters + " / 2"]);
+    card.innerHTML = sceneArt(ending.tone) +
+      '<div class="scene-body"><div class="scene-kind">' + (game.won ? "Победа" : "Поражение") + ' · глава ' + game.round + ' из 6</div>' +
+      '<h2 tabindex="-1">' + escapeHTML(ending.title) + '</h2><p class="scene-story">' + escapeHTML(ending.story) + '</p>' +
+      '<div class="scene-recap"><b>Что решило исход</b><p>' + escapeHTML(game.resultReason) + '</p>' +
+      (game.lastDecision ? '<p>Последний ход — «' + escapeHTML(game.lastDecision) + '».</p>' : '') + '</div>' +
+      '<dl class="scene-scores">' + scores.map(([label, value]) =>
+        '<div><dt>' + label + '</dt><dd>' + value + '</dd></div>').join("") + '</dl><div class="scene-controls">' +
+      '<button type="button" class="button button-primary" id="rematchButton">Начать заново</button>' +
+        '<button type="button" class="button button-secondary" data-download-log="true">Скачать журнал</button></div></div>';
+    return ending.tone;
+  }
+
+  function updateScene(game) {
+    const card = $("#phaseCard");
+    const key = [currentRoom.code, game.createdAt, game.round, game.phase].join("/");
+    if (card.dataset.scene !== key) {
+      card.dataset.scene = key;
+      const tone = game.phase === "intermission" ? renderChronicle(card, game) : renderEnding(card, game);
+      if (game.finished) card.dataset.finale = game.won ? "victory" : tone;
+      window.ZemskyMotion.stage($(".scene-visual", card), tone);
+      window.scrollTo(0, 0);
+      $("h2", card)?.focus({preventScroll:true});
+    }
+    $("#rematchButton")?.classList.toggle("hidden", !isHost());
+    const controls = $("#chronicleControls");
+    if (game.phase === "intermission" && controls) {
+      const html = chronicleControls(game);
+      if (controls.dataset.state !== html) {
+        const hadFocus = controls.contains(document.activeElement);
+        controls.innerHTML = html;
+        controls.dataset.state = html;
+        if (hadFocus) $("button", controls)?.focus({preventScroll:true});
+      }
+    }
+  }
+
+
+
   function renderPhase(game) {
     const card = $("#phaseCard");
+    const isScene = game.phase === "intermission" || game.phase === "finished";
+    $("#gameScreen").classList.toggle("story-mode", isScene);
+    if (isScene) {
+      updateScene(game);
+      return;
+    }
+    const arriving = Boolean(card.dataset.scene);
+    if (arriving) {
+      delete card.dataset.scene;
+      delete card.dataset.finale;
+      window.ZemskyMotion.stage(null);
+      window.scrollTo(0, 0);
+    }
+    card.classList.toggle("turn-arrival", arriving);
+
+    const allowed = canControlActor();
     if (game.phase === "event") {
       const event = R.eventFor(game);
-      const allowed = canControlActor();
-      card.innerHTML = '<div class="phase-kicker">Событие раунда ' + game.round + '</div><h2>' + escapeHTML(R.chapterFor(game) ? "Решение совета" : event.title) +
-        '</h2><p>' + escapeHTML(event.fact) + '</p><p class="learning-note">Выберите ответ, чтобы увидеть прогноз. До подтверждения можно передумать.</p>' + '<div class="choice-grid">' +
-        event.choices.map((choice, index) => '<button type="button" class="choice-button" data-choice="' + index + '" ' + (allowed ? "" : "disabled") +
-          '><b>' + escapeHTML(choice.title) + '</b><span>' + effectText(choice.effect) + '</span><span class="choice-reason">' + escapeHTML(choice.result) + '</span></button>').join("") + '</div>';
+      const prompt = game.edition === 3
+        ? "Выберите, кого поддержать. Решение даст особый ход одной роли до конца главы."
+        : "Откройте вариант, чтобы увидеть прогноз. До подтверждения можно передумать.";
+      card.innerHTML = '<div class="phase-kicker">Событие раунда ' + game.round + '</div><h2 tabindex="-1">' +
+        escapeHTML(R.chapterFor(game) ? "Решение совета" : event.title) +
+        '</h2><p>' + escapeHTML(event.fact) + '</p><p class="learning-note">' + prompt + '</p><div class="choice-grid">' +
+        renderChoices(event, allowed) + '</div>';
     } else if (game.phase === "actions") {
       const actor = currentRoom.currentActor;
-      const activeRole = window.ZemskyRules.ROLES.find(role => role.key === actor?.roleKey);
-      const roleActions = activeRole ? window.ZemskyRules.actionsFor(game, activeRole.key) : [];
-      const lesson = roleActions.map(a => '<button class="choice-button" data-role="'+activeRole.key+'" data-action="'+a.id+'" '+(!a.can||!canControlActor()?"disabled":"")+'><b>'+escapeHTML(a.title)+'</b><span>'+escapeHTML(game.edition === 2 ? a.text : actionLesson(a))+'</span><strong>'+escapeHTML(a.note)+'</strong>'+(!a.can?'<span class="loss">'+escapeHTML(a.requirement || (a.id === "sobor" ? "Нужны 2 запаса, по 4 поддержки и согласия." : "Нужно запасов — " + (-a.effect.supplies)))+'</span>':'')+'</button>').join("");
-      card.innerHTML = '<div class="phase-kicker">Совет четырёх ролей · раунд ' + game.round + '</div><h2>Ход роли «' + escapeHTML(activeRole.name) + '»</h2><p>Каждая роль ходит один раз за раунд. Выберите действие, чтобы сравнить последствия.</p>' +
-        '<div class="choice-grid">'+lesson+'</div>' +
-        '<p class="phase-note">' + escapeHTML(upkeepLesson(game)) + '</p><div class="phase-wait">' + escapeHTML(waitingMessage()) + '</div><p class="phase-note">Осталось действий: ' + (4 - Object.values(game.actionsDone || {}).filter(Boolean).length) + ' из 4.</p>';
-    } else if (game.phase === "intermission") {
-      const fact = game.intermissionFact || window.ZemskyRules.BETWEEN_ROUND_FACTS[game.round - 1];
-      const connected = currentRoom.players.filter(player => player.connected && !player.left);
-      const readyIds = game.readyIds || [];
-      const allReady = currentRoom.allConnectedReady;
-      const meReady = readyIds.includes(myId);
-      const readyNames = solo() ? "" : connected.map(player => (readyIds.includes(player.id) ? "✓ " : "○ ") + player.name).join(" · ");
-      card.innerHTML = '<div class="phase-kicker">Передышка между раундами · ' + (game.round < 6 ? "раунд " + game.round + " завершён" : "последний раунд завершён") + '</div>' +
-        '<span class="fact-mark">Интересный факт</span><h2>' + escapeHTML(fact.title) + '</h2><p>' + escapeHTML(fact.text) + '</p>' +
-        '<p class="learning-note">' + escapeHTML(upkeepLesson(game)) + '</p><p class="phase-note fact-source">' + escapeHTML(fact.source) + '</p><div class="intermission-actions">' +
-        '<button type="button" class="button ' + (meReady ? "button-secondary" : "button-primary") + '" data-intermission-ready="' + (meReady ? "false" : "true") + '">' +
-        (meReady ? "Жду остальных…" : game.round===6 ? "Подвести итог" : "Следующий раунд") + '</button>' +
-        (isHost() && !allReady ? '<button type="button" class="button button-secondary" data-force-continue="true">Продолжить без ожидания</button>' : "") +
-        '</div><p class="ready-list">' + (solo() ? upkeepLesson(game) : allReady ? "Все на связи готовы продолжить." : "Отметились: " + escapeHTML(readyNames || "пока никто")) + '</p>';
-    } else if (game.phase === "finished") {
-      const won = Boolean(game.won);
-      card.innerHTML = '<div class="phase-kicker">' + (won ? "Команда победила" : "Итог партии") + '</div><h2>' +
-        (won ? "Земский круг состоялся" : "Общее решение не найдено") + '</h2><p>' + escapeHTML(game.resultReason) + '</p>' +
-        '<div class="result-stats">' + [
-          ["Запасы", game.tracks.supplies], ["Поддержка", game.tracks.support], ["Согласие", game.tracks.unity], ["Угроза", game.tracks.threat]
-        ].map(([label,value]) => '<div class="result-stat"><b>' + value + '</b><span>' + label + '</span></div>').join("") + '</div>' +
-        '<div class="result-controls">' +
-        (isHost() ? '<button type="button" class="button button-primary" id="rematchButton">Начать заново</button>' : '<span class="phase-note">Ведущий может открыть новую партию для всей команды.</span>') +
-        '<button type="button" class="button button-secondary" data-download-log="true">Скачать журнал</button></div>';
+      if (!actor) return;
+      const opening = R.currentOpportunity(game);
+      const specialAvailable = opening && !game.actionsDone[opening.role];
+      card.innerHTML = '<div class="phase-kicker">Совет четырёх ролей · раунд ' + game.round +
+        '</div><h2>Ход роли «' + escapeHTML(actor.roleName) + '»</h2>' +
+        (specialAvailable ? '<p class="learning-note"><b>Решение совета открыло ход</b><br>' + escapeHTML(openingLabel(opening)) + '</p>' : '') +
+        '<div class="choice-grid">' + renderActions(game, actor, allowed) + '</div><p class="phase-note">' +
+        escapeHTML(upkeepLesson(game)) + '</p><div class="phase-wait">' + escapeHTML(waitingMessage()) + '</div>';
     }
+    if (arriving) $("h2", card)?.focus({preventScroll:true});
   }
   function renderRoles(game) {
     const definitions = window.ZemskyRules.ROLES;
