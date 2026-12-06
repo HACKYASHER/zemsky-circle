@@ -98,7 +98,82 @@ const ZemskyRules = (() => {
   ]);
 
   function clamp(value, min, max) { return Math.max(min, Math.min(max, value)); }
-  function eventFor(game) { return EVENTS[game.round - 1]; }
+  const CHAPTERS = Object.freeze([
+    { name:"Нижегородский сбор", goal:"К концу раунда иметь 4 запаса после расходов и 5 поддержки.", need:{supplies:4,support:5},
+      dilemma:"Города готовы помочь. Договоритесь, чем оплатите сбор и хватит ли припасов на дорогу.",
+      options:[["Собрать добровольные взносы",{supplies:1,support:1},"Города вносят посильную помощь."],["Взять провиант в долг",{supplies:4},"Обоз пополнится сейчас. В следующем раунде из запасов спишут 2.",2]] },
+    { name:"Дорога в Ярославль", goal:"К концу раунда прибыть в Ярославль и удержать угрозу на уровне 4 или ниже.", place:1, maxThreat:4,
+      dilemma:"Нужно привести обоз в Ярославль. Воевода выберет дорогу после того, как казначей решит вопрос припасов.",
+      options:[["Договориться о ночлеге",{supplies:-1,threat:-1},"Ночлег обойдётся в запас, зато караван отдохнёт."],["Пройти без остановки",{unity:-1,threat:1},"Припасы останутся в обозе. Усталость усилит разногласия."]] },
+    { name:"Совет всея земли", goal:"Получить первую грамоту и завершить раунд с согласием не ниже 5.", charters:1, need:{unity:5},
+      dilemma:"Посланнику нужна поддержка городов, чтобы получить грамоту. Староста может поднять её до его хода.",
+      options:[["Выслушать представителей",{supplies:-1,unity:2},"Споры станут тише, но совету нужны припасы."],["Заручиться помощью посадов",{support:2,unity:-1},"Посады помогут, а остальным придётся уступить."]] },
+    { name:"Подступы к Москве", goal:"Дойти до Москвы и закончить раунд с угрозой не выше 4.", place:2,maxThreat:4,
+      dilemma:"У команды ограниченное время для перехода. Если Ярославль ещё не достигнут, сначала нужно наверстать путь.",
+      options:[["Пополнить запасы в пути",{supplies:3,threat:1},"Поиск припасов задержит отряд и поднимет угрозу."],["Договориться о проходе",{support:-1,threat:-1},"Города обеспечат безопасный проход, но попросят уступок."]] },
+    { name:"Согласие городов", goal:"Собрать две грамоты и сохранить согласие не ниже 5.",charters:2,need:{unity:5},
+      dilemma:"Грамоты нужны для созыва Собора в следующем раунде. Посланник может получить только одну за ход.",
+      options:[["Поддержать городские дворы",{supplies:-1,support:2},"Помощь жителям прибавит доверия."],["Созвать переговоры",{supplies:-1,unity:2},"Представители договорятся за общим столом."]] },
+    { name:"Земский собор", goal:"Созвать Собор, оставить после расходов 3 запаса, по 5 поддержки и согласия и удержать угрозу до 3.",place:3,need:{supplies:3,support:5,unity:5},maxThreat:3,
+      dilemma:"Посланник созывает Собор последним. Остальные роли готовят для него поддержку, согласие и обоз.",
+      options:[["Оплатить приезд делегатов",{supplies:-1,unity:2},"Делегаты смогут прибыть к общему решению."],["Просить добровольной помощи",{supplies:2,support:-1},"Припасов станет больше. Осталось удержать доверие городов."]] }
+  ]);
+  const CHAPTER_EVENTS = CHAPTERS.map(chapter => ({
+    title:chapter.name, fact:chapter.dilemma,
+    choices:chapter.options.map(([title,effect,result,debt])=>({title,effect,result,debt}))
+  }));
+  function chapterFor(game) { return game.edition === 2 ? CHAPTERS[game.round - 1] : null; }
+  function eventFor(game) { return (chapterFor(game) ? CHAPTER_EVENTS : EVENTS)[game.round - 1]; }
+  function chapterGaps(game, tracks = game.tracks) {
+    const chapter = chapterFor(game);
+    if (!chapter) return [];
+    const gaps = [];
+    if (game.place < (chapter.place || 0)) gaps.push("дойти до пункта «" + ROUTE[chapter.place].name + "»");
+    if ((game.charters || 0) < (chapter.charters || 0)) gaps.push("собрать грамот — " + chapter.charters);
+    const labels = {supplies:"запасы", support:"поддержка", unity:"согласие"};
+    for (const [key,value] of Object.entries(chapter.need || {})) {
+      if (tracks[key] < value) gaps.push(labels[key] + " " + tracks[key] + " из " + value);
+    }
+    if (tracks.threat > (chapter.maxThreat ?? MAX.threat)) gaps.push("снизить угрозу до " + chapter.maxThreat);
+    return gaps;
+  }
+  function campaignActions(game, role) {
+    const {supplies,support,unity,threat} = game.tracks;
+    const option = (id,title,text,effect,extra={}) => ({id,title,text,effect,note:effectText(effect),can:true,...extra});
+    if (role === "elder") return [
+      option("aid","Открыть городские амбары","Попросите города отдать часть запасов. Доверие снизится.",{supplies:3,support:-1}),
+      option("people","Поддержать посад","Потратьте запас на помощь жителям, чтобы подготовить грамоту.",{supplies:-1,support:2},{can:supplies>=1,requirement:"Нужен 1 запас."}),
+      option("assembly","Собрать общий совет","Потратьте время на переговоры. Задержка прибавит угрозу.",{unity:2,threat:1})
+    ];
+    if (role === "treasurer") return [
+      option("trade","Закупить припасы","Сильная поддержка даёт скидку. Сбор отнимает согласие.",{supplies:support>=5?3:2,unity:-1}),
+      option("ration","Ввести строгий паёк","Сохраните припасы, но поднимете недовольство в городах.",{supplies:2,support:-1}),
+      option("defer","Занять припасы","Получите 4 запаса сейчас. В конце следующего раунда верните 2.",{supplies:4},{debt:2,can:game.round<6 && !game.nextDebt,requirement:game.round===6?"В последнем раунде новый долг недоступен.":"Уже есть обязательство на следующий раунд."})
+    ];
+    if (role === "commander") {
+      const canTravel = game.place < 2 && game.round >= (game.place === 0 ? 2 : 4);
+      const options = [
+        option("scout","Выслать дозор","Потратьте один запас и уменьшите угрозу на два.",{supplies:-1,threat:-2},{can:supplies>=1,requirement:"Нужен 1 запас."}),
+        option("camp","Привести лагерь в порядок","Переведите усилия с дороги на порядок. Разногласия усилятся.",{threat:-1,unity:-1})
+      ];
+      if (game.place < 2) options.unshift(
+        option("road","Идти короткой дорогой","Переход к следующему городу. Марш повышает угрозу.",{supplies:-2,threat:2},{placeTo:game.place+1,can:canTravel&&supplies>=2,requirement:canTravel?"Нужны 2 запаса.":"Выход на этот участок ещё не открыт."}),
+        option("route","Обойти опасный участок","Переход к следующему городу с меньшим риском.",{supplies:-3,threat:1},{placeTo:game.place+1,can:canTravel&&supplies>=3,requirement:canTravel?"Нужны 3 запаса.":"Выход на этот участок ещё не открыт."})
+      );
+      return options;
+    }
+    if (role === "envoy") {
+      const hasCharter = (game.charters || 0) >= 2;
+      const options = [
+        option("truce","Примирить отряды","Потратьте запас на переговоры и восстановите согласие.",{supplies:-1,unity:2},{can:supplies>=1,requirement:"Нужен 1 запас."}),
+        option("appeal","Обратиться к городам","Города услышат посланника. В совете придётся пойти на уступку.",{support:2,unity:-1}),
+        option("charter","Получить грамоту","Грамота останется до конца партии. За один ход можно получить одну.",{supplies:-1},{charter:true,can:game.place>=1 && support>=5 && unity>=4 && supplies>=1 && !hasCharter,requirement:hasCharter?"Обе грамоты уже собраны.":"Нужны Ярославль, 1 запас, 5 поддержки и 4 согласия."})
+      ];
+      if (game.round===6 && game.place===2) options.unshift(option("convene","Созвать Земский собор","Потратьте 2 запаса. Часть обоза потребуется и для итогового снабжения.",{supplies:-2},{placeTo:3,can:hasCharter&&supplies>=2&&support>=5&&unity>=5&&threat<=3,requirement:"Нужны две грамоты, 2 запаса, по 5 поддержки и согласия и угроза до 3."}));
+      return options;
+    }
+    return [];
+  }
   function roleIndexFor(game) { return ROLES.findIndex(role => !game.actionsDone[role.key]); }
   function assignedPlayerId(game, roleIndex) {
     return game.playerOrder[(roleIndex + game.round - 1) % game.playerOrder.length];
@@ -135,6 +210,7 @@ const ZemskyRules = (() => {
   function createGame(players) {
     if (!Array.isArray(players) || players.length < 2 || players.length > 4) throw new Error("Для начала партии нужны 2–4 игрока.");
     return {
+      edition: 2, charters: 0, debt: 0, nextDebt: 0, chapterReport: "",
       round: 1, phase: "event", place: 0, playerOrder: players.map(p => p.id),
       tracks: { supplies: 6, support: 6, unity: 6, threat: 2 },
       actionsDone: {}, readyIds: [], eventChoice: null, log: [],
@@ -155,6 +231,7 @@ const ZemskyRules = (() => {
     return null;
   }
   function actionsFor(game, roleKey) {
+    if (game.edition === 2) return campaignActions(game, roleKey);
     switch (roleKey) {
       case "elder":
         return [
@@ -196,6 +273,7 @@ const ZemskyRules = (() => {
     const choice = eventFor(game)?.choices[index];
     if (!choice) throw new Error("Такого решения нет.");
     const changed = applyEffects(game, choice.effect);
+    if (choice.debt) game.nextDebt = choice.debt;
     game.eventChoice = { title: choice.title, by: playerName, round: game.round };
     game.log.push({ round: game.round, title: eventFor(game).title + " · " + playerName, text: choice.result + " (" + effectText(changed) + ")." });
     const reason = collapseReason(game);
@@ -210,11 +288,14 @@ const ZemskyRules = (() => {
     const action = actionsFor(game, roleKey).find(item => item.id === actionId);
     if (!action || !action.can) throw new Error("Это действие сейчас недоступно.");
     const changed = applyEffects(game, action.effect);
+    if (action.debt) game.nextDebt = action.debt;
+    if (action.charter) game.charters += 1;
     if (Number.isInteger(action.placeTo)) game.place = action.placeTo;
     game.actionsDone[roleKey] = true;
-    const routeNote = Number.isInteger(action.placeTo) ? " — теперь " + ROUTE[game.place].name + "." : ".";
+    const routeNote = Number.isInteger(action.placeTo) ? " — теперь " + ROUTE[game.place].name + "." : "";
+    const commitment = action.charter ? " · получена грамота" : action.debt ? " · долг " + action.debt + " в следующем раунде" : "";
     const changes = effectText(changed) === "без изменений" ? "" : " (" + effectText(changed) + ").";
-    game.log.push({ round: game.round, title: role.name + " · " + playerName, text: action.title + routeNote + changes });
+    game.log.push({ round: game.round, title: role.name + " · " + playerName, text: action.title + routeNote + commitment + changes });
     const reason = collapseReason(game);
     if (reason) { conclude(game, false, reason); return; }
     if (roleIndexFor(game) < 0) {
@@ -223,13 +304,30 @@ const ZemskyRules = (() => {
       game.intermissionFact = BETWEEN_ROUND_FACTS[game.round - 1];
     }
   }
+  function upkeepCost(game) {
+    return (game.round <= 2 ? 1 : game.round <= 4 ? 2 : 3) + Number(game.tracks.threat >= 4) + (game.debt || 0);
+  }
   function finishIntermission(game) {
     if (game.phase !== "intermission") throw new Error("Сейчас нельзя завершить раунд.");
-    const baseCost = game.round <= 2 ? 1 : game.round <= 4 ? 2 : 3;
-    const dangerSurcharge = game.tracks.threat >= 4 ? 1 : 0;
-    const upkeepCost = baseCost + dangerSurcharge;
-    const upkeep = applyEffects(game, { supplies: -upkeepCost });
+    const dangerSurcharge = game.tracks.threat >= 4;
+    const upkeep = applyEffects(game, { supplies: -upkeepCost(game) });
     game.log.push({ round: game.round, title: "Итог раунда " + game.round, text: "По мере удаления от городов снабжать лагерь труднее" + (dangerSurcharge ? ", а из-за угрозы пришлось усилить охрану" : "") + ". Расходы на дорогу и лагерь: " + effectText(upkeep) + "." });
+    const chapter = chapterFor(game);
+    const gaps = chapterGaps(game);
+    if (chapter) {
+      game.chapterReport = gaps.length ? "Не успели: " + gaps.join("; ") + "." : "Цель выполнена. " + chapter.name + ".";
+      if (gaps.length && game.round < 6) {
+        applyEffects(game, {support:-1, threat:1});
+        game.chapterReport += " Потеряна 1 поддержка, угроза выросла на 1.";
+      }
+      game.log.push({round:game.round, title:chapter.name, text:game.chapterReport});
+      if (game.round === 6) {
+        conclude(game, gaps.length === 0, gaps.length ? game.chapterReport : "Собор созван. Города договорились, а обоз сохранил запасы.");
+        return;
+      }
+      game.debt = game.nextDebt;
+      game.nextDebt = 0;
+    }
     const collapse = collapseReason(game);
     if (collapse) { conclude(game, false, collapse); return; }
     if (game.round >= 6) {
@@ -247,7 +345,7 @@ const ZemskyRules = (() => {
     game.eventChoice = null;
     game.intermissionFact = null;
   }
-  return Object.freeze({ MAX, ROUTE, EVENTS, BETWEEN_ROUND_FACTS, ROLES, createGame, currentActor, actionsFor, chooseEvent, performAction, finishIntermission, roleIndexFor });
+  return Object.freeze({ eventFor, chapterFor, chapterGaps, CHAPTERS, upkeepCost, MAX, ROUTE, EVENTS, BETWEEN_ROUND_FACTS, ROLES, createGame, currentActor, actionsFor, chooseEvent, performAction, finishIntermission, roleIndexFor });
 })();
 
 if (typeof module !== "undefined" && module.exports) module.exports = ZemskyRules;

@@ -15,6 +15,78 @@
   let confirmCallback = null;
   let requestSequence = 0;
 
+  const R = window.ZemskyRules;
+  const solo = () => currentRoom?.training === true;
+  function enter(byCode) {
+    $("#entryError").textContent = "";
+    openDialog("entry");
+    $(session ? "#resumeButton" : byCode ? "#roomCodeInput" : "#playerName").focus();
+  }
+  $("#online").onclick = () => enter(false);
+  $("#byCode").onclick = () => enter(true);
+  $("#practice").onclick = () => {
+    const players = ["a", "b"].map(id => ({id, name:"Вы", connected:true}));
+    currentRoom = {training:true, players, code:"Тренировка", game:R.createGame(players)};
+    practiceTurn();
+  };
+  function practiceTurn() {
+    const g = currentRoom.game;
+    currentRoom.phase = g.phase;
+    currentRoom.currentActor = R.currentActor(g);
+    myId = currentRoom.hostId = currentRoom.currentActor?.playerId || "a";
+    currentRoom.allConnectedReady = true;
+    render();
+  }
+  function exitPractice() {
+    currentRoom = null;
+    myId = session?.playerId || null;
+    showScreen("homeScreen");
+    updateResumeCard();
+  }
+  $(".trail").innerHTML = R.ROUTE.map((stop,i) =>
+    '<button data-stop="'+i+'"><span aria-hidden="true"></span>'+escapeHTML(stop.name)+'</button>').join("");
+  function story(i) {
+    const stop = R.ROUTE[i], fact = R.BETWEEN_ROUND_FACTS[[0,2,4,5][i]];
+    $("#placeName").textContent = stop.name;
+    $("#placeStory").innerHTML = '<b>'+escapeHTML(stop.date)+'</b><p>'+escapeHTML(fact.text)+'</p><p>'+escapeHTML(stop.hint)+'</p><small>'+escapeHTML(fact.source)+'</small>';
+    openDialog("place");
+  }
+  function forecast(index,role,id) {
+    if (!canControlActor()) return;
+    const game = currentRoom.game;
+    const move = role ? R.actionsFor(game,role).find(a=>a.id===id) : R.eventFor(game).choices[index];
+    if (!move || move.can === false) return;
+    const apply = target => role ? R.performAction(target,role,id,"Вы") : R.chooseEvent(target,index,"Вы");
+    const copy = JSON.parse(JSON.stringify(game));
+    apply(copy);
+    const rows = Object.entries({supplies:"Запасы",support:"Поддержка",unity:"Согласие",threat:"Угроза"}).map(([key,label])=>{
+      const before=game.tracks[key], after=copy.tracks[key];
+      const change=(after-before)*(key==="threat"?-1:1);
+      return '<div class="delta"><span>'+label+'</span><b class="'+(change>0?"gain":change<0?"loss":"")+'">'+before+' → '+after+'</b></div>';
+    }).join("");
+    const commitment = move.debt ? "В конце следующего раунда верните " + move.debt + ". " : move.charter ? "Вы получите грамоту. " : "";
+    const route = copy.place!==game.place ? "Переход в пункт «"+R.ROUTE[copy.place].name+"». " : "";
+    let note = copy.finished ? copy.resultReason : upkeepLesson(copy);
+    if(copy.phase==="intermission"){
+      const settled=JSON.parse(JSON.stringify(copy));
+      R.finishIntermission(settled);
+      note += " После расходов останется " + settled.tracks.supplies + " из 10. " + (settled.finished ? settled.resultReason : settled.chapterReport || "");
+    }
+    $("#decision").textContent=move.title;
+    $("#outcome").innerHTML='<p>'+escapeHTML(role ? game.edition === 2 ? move.text : actionLesson(move) : move.result)+'</p>'+rows+'<p class="learning-note">'+escapeHTML(route + commitment + note)+'</p>';
+    openDialog("forecast");
+    const turn=[game.round,game.phase,currentRoom.currentActor.roleKey,currentRoom.code].join("/");
+    $("#commitMove").onclick=()=>{
+      safeClose("forecast");
+      const g=currentRoom?.game;
+      if(!g || !canControlActor() || turn!==[g.round,g.phase,currentRoom.currentActor.roleKey,currentRoom.code].join("/")) return toast("Ход уже сменился.");
+      if(solo()){apply(g);practiceTurn();}
+      else if(role)roleAction(role,id);
+      else eventChoice(index);
+    };
+  }
+
+
   function readSession() {
     try { return JSON.parse(localStorage.getItem(SESSION_KEY) || "null"); }
     catch { return null; }
@@ -32,6 +104,7 @@
     updateResumeCard(); showScreen("homeScreen");
   }
   function updateResumeCard() {
+    $("#online").firstChild.textContent = session ? session.phase==="finished" ? "Итог партии " : "Моя комната " : "Играть с друзьями ";
     const card = $("#resumeCard");
     if (!card) return;
     card.classList.toggle("hidden", !session);
@@ -44,6 +117,8 @@
     $("#resumeButton").textContent = finished ? "Посмотреть итог" : "Продолжить";
   }
   function showScreen(id) {
+    if(id==="homeScreen")safeClose("forecast");
+    if(!$("#"+id).classList.contains("hidden"))return;
     ["homeScreen", "lobbyScreen", "gameScreen"].forEach(screenId => {
       $("#" + screenId).classList.toggle("hidden", screenId !== id);
     });
@@ -88,6 +163,8 @@
     return id;
   }
   function receiveRoom(room) {
+    if (solo()) return;
+    safeClose("entry");
     currentRoom = room;
     if (session) {
       session.phase = room.phase;
@@ -103,7 +180,7 @@
     receiveRoom(response.room);
     toast(response.room.phase === "finished" ? "Завершённая партия восстановлена." : "Вы вернулись в комнату.");
   }
-  function displayError(message) { toast(message || "Произошла ошибка."); }
+  function displayError(message) { if($("#entry").open) $("#entryError").textContent=message; toast(message || "Произошла ошибка."); }
 
   function startCreate() {
     if (session) { toast("Сначала откройте сохранённую комнату или удалите её доступ."); return; }
@@ -114,7 +191,7 @@
     if (session) { toast("Сначала откройте сохранённую комнату или удалите её доступ."); return; }
     const name = $("#playerName").value.trim() || "Игрок";
     const code = $("#roomCodeInput").value.trim().toUpperCase();
-    if (code.length !== 8) { toast("Код лобби состоит из восьми символов."); $("#roomCodeInput").focus(); return; }
+    if (code.length !== 8) { displayError("Код лобби состоит из восьми символов."); $("#roomCodeInput").focus(); return; }
     request("room:join", { name, code }, acceptSession);
   }
   function resumeSession() {
@@ -173,12 +250,14 @@
     request("game:action", { roleKey, actionId }, () => {});
   }
   function readyForNext(ready) {
+    if(solo()){R.finishIntermission(currentRoom.game);practiceTurn();return;}
     request("game:intermission-ready", { ready }, () => {});
   }
   function forceContinue() {
     request("game:intermission-force", {}, () => toast("Переходим дальше."));
   }
   function rematch() {
+    if(solo()){ $("#practice").click();return; }
     request("game:rematch", {}, () => toast("Комната снова ждёт игроков."));
   }
 
@@ -290,33 +369,42 @@
     };
     return lessons[action.id] || "Сравните пользу и цену с текущими шкалами и целью команды.";
   }
-  function choiceLesson(choice) {
-    const effects = Object.entries(choice.effect || {});
-    const cost = effects.filter(([, value]) => value < 0).map(([key]) => ({ supplies: "запасов", support: "поддержки городов", unity: "согласия", threat: "безопасности" }[key]));
-    const gain = effects.filter(([, value]) => value > 0).map(([key]) => ({ supplies: "припасов", support: "поддержки", unity: "согласия", threat: "напряжения" }[key]));
-    return (gain.length ? "Польза: " + gain.join(" и ") + ". " : "") + (cost.length ? "Цена: " + cost.join(" и ") + "." : "Ресурсы не тратятся.");
-  }
-  function upkeepLesson(round, threat) {
-    const cost = round <= 2 ? 1 : round <= 4 ? 2 : 3;
-    const surcharge = threat >= 4 ? 1 : 0;
-    return "После этого раунда лагерь потратит " + (cost + surcharge) + ((cost + surcharge) === 1 ? " запас." : " запаса.") +
-      (surcharge ? " Угроза 4+ добавляет 1 запас на охрану." : " Если удержать угрозу ниже 4, охрана не подорожает.") + " Обсудите, кто пополнит обоз.";
+  function upkeepLesson(game) {
+    const cost=R.upkeepCost(game);
+    const finalReserve = game.edition === 2 ? 3 : 2;
+    const needed = cost + (game.round === 6 ? finalReserve : 0);
+    return "Расход лагеря при текущей угрозе — "+cost+"."+(game.tracks.threat>=4?" Включён ещё 1 запас на охрану.":"")+
+      (game.debt ? " Выплата долга — " + game.debt + "." : "") +
+      (game.round === 6 ? " До списания нужно " + needed + ", чтобы оставить " + finalReserve + " для победы." : "") +
+      (game.tracks.supplies<needed?" Не хватает ещё "+(needed-game.tracks.supplies)+".":"");
   }
   function renderRoute(game) {
     $("#routeList").innerHTML = window.ZemskyRules.ROUTE.map((stop, index) => {
       const cls = index < game.place ? "passed" : index === game.place ? "current" : "";
-      return '<li class="route-stop ' + cls + '"><span class="route-dot">' + (index < game.place ? "✓" : (index + 1)) + '</span><span><span class="route-name">' +
+      return '<li class="route-stop ' + cls + '"><button class="route-dot" data-stop="' + index + '" aria-label="' + escapeHTML(stop.name) + '">' + (index < game.place ? "✓" : (index + 1)) + '</button><span><span class="route-name">' +
         escapeHTML(stop.name) + '</span><span class="route-date">' + escapeHTML(stop.date) + '</span></span></li>';
     }).join("");
     $("#routeHint").textContent = window.ZemskyRules.ROUTE[game.place]?.hint || "";
   }
   function renderTracks(game) {
+    const campaign = R.chapterFor(game);
     const tracks = [
       { key: "supplies", title: "Запасы", detail: "2 — минимум для Собора · 3 — безопасный марш", icon: "◈", marks: [{ value: 2, label: "Финал" }, { value: 3, label: "Марш" }] },
       { key: "support", title: "Поддержка", detail: "Для Земского собора нужно не меньше 4", icon: "⌂", marks: [{ value: 4, label: "Собор" }] },
       { key: "unity", title: "Согласие", detail: "Для Земского собора нужно не меньше 4", icon: "◎", marks: [{ value: 4, label: "Собор" }] },
       { key: "threat", title: "Угроза", detail: "4 — опасная зона · 6 — поражение", icon: "⚑", marks: [{ value: 4, label: "Опасно" }, { value: 6, label: "Поражение" }] }
     ];
+    if (campaign) {
+      tracks[0].detail = "2 — быстрый марш · 3 — обход и минимум после финальных расходов";
+      tracks[0].marks[0].label = "Быстрый марш";
+      tracks[0].marks[1].label = "Обход и финальный остаток";
+      for (const track of tracks.slice(1,3)) {
+        track.detail = "5 — минимум для Земского собора";
+        track.marks[0].value = 5;
+      }
+      tracks[3].detail = "До 3 — для Собора · 4 — охрана дороже · 6 — поражение";
+      tracks[3].marks.unshift({value:3,label:"Предел для Собора"});
+    }
     $("#trackList").innerHTML = tracks.map(track => {
       const max = window.ZemskyRules.MAX[track.key], value = game.tracks[track.key];
       return '<div class="track-row"><div class="track-top"><span class="track-label">' + track.icon + '　' + track.title +
@@ -348,34 +436,34 @@
   function renderPhase(game) {
     const card = $("#phaseCard");
     if (game.phase === "event") {
-      const event = window.ZemskyRules.EVENTS[game.round - 1];
+      const event = R.eventFor(game);
       const allowed = canControlActor();
-      card.innerHTML = '<div class="phase-kicker">Событие раунда ' + game.round + ' · выберите ответ</div><h2>' + escapeHTML(event.title) +
-        '</h2><p>' + escapeHTML(event.fact) + '</p><p class="learning-note">У каждого ответа есть цена. Сравните последствия и выберите, какой ресурс важнее команде сейчас.</p>' + '<div class="choice-grid">' +
+      card.innerHTML = '<div class="phase-kicker">Событие раунда ' + game.round + '</div><h2>' + escapeHTML(R.chapterFor(game) ? "Решение совета" : event.title) +
+        '</h2><p>' + escapeHTML(event.fact) + '</p><p class="learning-note">Выберите ответ, чтобы увидеть прогноз. До подтверждения можно передумать.</p>' + '<div class="choice-grid">' +
         event.choices.map((choice, index) => '<button type="button" class="choice-button" data-choice="' + index + '" ' + (allowed ? "" : "disabled") +
-          '><b>' + escapeHTML(choice.title) + '</b><span>' + effectText(choice.effect) + '</span><span class="choice-reason">' + escapeHTML(choiceLesson(choice)) + '</span></button>').join("") + '</div>';
+          '><b>' + escapeHTML(choice.title) + '</b><span>' + effectText(choice.effect) + '</span><span class="choice-reason">' + escapeHTML(choice.result) + '</span></button>').join("") + '</div>';
     } else if (game.phase === "actions") {
       const actor = currentRoom.currentActor;
       const activeRole = window.ZemskyRules.ROLES.find(role => role.key === actor?.roleKey);
       const roleActions = activeRole ? window.ZemskyRules.actionsFor(game, activeRole.key) : [];
-      const lesson = roleActions.map(action => '<li><b>' + escapeHTML(action.title) + ':</b> ' + escapeHTML(actionLesson(action)) + '</li>').join("");
-      card.innerHTML = '<div class="phase-kicker">Совет четырёх ролей · раунд ' + game.round + '</div><h2>Общее дело держится на каждом решении</h2><p>За раунд команда получает по одному ходу каждой роли. Один игрок выбирает, последствия почувствуют все — обсудите план вместе.</p>' +
-        (activeRole ? '<div class="learning-note"><b>Сейчас действует роль «' + escapeHTML(activeRole.name) + '».</b><ul>' + lesson + '</ul></div>' : '') +
-        '<p class="phase-note">' + escapeHTML(upkeepLesson(game.round, game.tracks.threat)) + '</p><div class="phase-wait">' + escapeHTML(waitingMessage()) + '</div><p class="phase-note">Осталось действий: ' + (4 - Object.values(game.actionsDone || {}).filter(Boolean).length) + ' из 4.</p>';
+      const lesson = roleActions.map(a => '<button class="choice-button" data-role="'+activeRole.key+'" data-action="'+a.id+'" '+(!a.can||!canControlActor()?"disabled":"")+'><b>'+escapeHTML(a.title)+'</b><span>'+escapeHTML(game.edition === 2 ? a.text : actionLesson(a))+'</span><strong>'+escapeHTML(a.note)+'</strong>'+(!a.can?'<span class="loss">'+escapeHTML(a.requirement || (a.id === "sobor" ? "Нужны 2 запаса, по 4 поддержки и согласия." : "Нужно запасов — " + (-a.effect.supplies)))+'</span>':'')+'</button>').join("");
+      card.innerHTML = '<div class="phase-kicker">Совет четырёх ролей · раунд ' + game.round + '</div><h2>Ход роли «' + escapeHTML(activeRole.name) + '»</h2><p>Каждая роль ходит один раз за раунд. Выберите действие, чтобы сравнить последствия.</p>' +
+        '<div class="choice-grid">'+lesson+'</div>' +
+        '<p class="phase-note">' + escapeHTML(upkeepLesson(game)) + '</p><div class="phase-wait">' + escapeHTML(waitingMessage()) + '</div><p class="phase-note">Осталось действий: ' + (4 - Object.values(game.actionsDone || {}).filter(Boolean).length) + ' из 4.</p>';
     } else if (game.phase === "intermission") {
       const fact = game.intermissionFact || window.ZemskyRules.BETWEEN_ROUND_FACTS[game.round - 1];
       const connected = currentRoom.players.filter(player => player.connected && !player.left);
       const readyIds = game.readyIds || [];
       const allReady = currentRoom.allConnectedReady;
       const meReady = readyIds.includes(myId);
-      const readyNames = connected.map(player => (readyIds.includes(player.id) ? "✓ " : "○ ") + player.name).join(" · ");
+      const readyNames = solo() ? "" : connected.map(player => (readyIds.includes(player.id) ? "✓ " : "○ ") + player.name).join(" · ");
       card.innerHTML = '<div class="phase-kicker">Передышка между раундами · ' + (game.round < 6 ? "раунд " + game.round + " завершён" : "последний раунд завершён") + '</div>' +
         '<span class="fact-mark">Интересный факт</span><h2>' + escapeHTML(fact.title) + '</h2><p>' + escapeHTML(fact.text) + '</p>' +
-        '<p class="phase-note fact-source">' + escapeHTML(fact.source) + '</p><div class="intermission-actions">' +
+        '<p class="learning-note">' + escapeHTML(upkeepLesson(game)) + '</p><p class="phase-note fact-source">' + escapeHTML(fact.source) + '</p><div class="intermission-actions">' +
         '<button type="button" class="button ' + (meReady ? "button-secondary" : "button-primary") + '" data-intermission-ready="' + (meReady ? "false" : "true") + '">' +
-        (meReady ? "Жду остальных…" : "Прочитал(а), дальше") + '</button>' +
+        (meReady ? "Жду остальных…" : game.round===6 ? "Подвести итог" : "Следующий раунд") + '</button>' +
         (isHost() && !allReady ? '<button type="button" class="button button-secondary" data-force-continue="true">Продолжить без ожидания</button>' : "") +
-        '</div><p class="ready-list">' + (allReady ? "Все на связи готовы продолжить." : "Отметились: " + escapeHTML(readyNames || "пока никто")) + '</p>';
+        '</div><p class="ready-list">' + (solo() ? upkeepLesson(game) : allReady ? "Все на связи готовы продолжить." : "Отметились: " + escapeHTML(readyNames || "пока никто")) + '</p>';
     } else if (game.phase === "finished") {
       const won = Boolean(game.won);
       card.innerHTML = '<div class="phase-kicker">' + (won ? "Команда победила" : "Итог партии") + '</div><h2>' +
@@ -384,7 +472,7 @@
           ["Запасы", game.tracks.supplies], ["Поддержка", game.tracks.support], ["Согласие", game.tracks.unity], ["Угроза", game.tracks.threat]
         ].map(([label,value]) => '<div class="result-stat"><b>' + value + '</b><span>' + label + '</span></div>').join("") + '</div>' +
         '<div class="result-controls">' +
-        (isHost() ? '<button type="button" class="button button-primary" id="rematchButton">Новая партия в этой комнате</button>' : '<span class="phase-note">Ведущий может открыть новую партию для всей команды.</span>') +
+        (isHost() ? '<button type="button" class="button button-primary" id="rematchButton">Начать заново</button>' : '<span class="phase-note">Ведущий может открыть новую партию для всей команды.</span>') +
         '<button type="button" class="button button-secondary" data-download-log="true">Скачать журнал</button></div>';
     }
   }
@@ -398,21 +486,14 @@
       const active = phaseActive && actor?.roleKey === role.key;
       const takeover = active && canControlActor() && actor.playerId !== myId;
       const canAct = active && canControlActor();
-      const actions = window.ZemskyRules.actionsFor(game, role.key);
       let status = done ? "Действие выполнено" :
         active ? (takeover ? "Ведущий выбирает за отключившегося игрока" : canAct ? "Ваш ход — выберите действие" : "Ожидается решение участника") :
         phaseActive ? "Ожидает своей очереди" : game.phase === "intermission" ? "Раунд завершён" : game.phase === "finished" ? "Партия завершена" : "Действия откроются после события";
       return '<article class="role-card ' + (active ? "active " : "") + (done ? "done " : "") + (!phaseActive && !done ? "unavailable" : "") + '">' +
         '<div class="role-title-row"><span class="role-icon" aria-hidden="true">' + role.icon + '</span><h3>' + escapeHTML(role.name) + '</h3></div>' +
-        '<p class="role-owner">' + escapeHTML(owner.name) + (owner.id === myId ? " · вы" : "") +
+        '<p class="role-owner">' + escapeHTML(owner.name) + (!solo() && owner.id === myId ? " · вы" : "") +
         (owner.connected ? "" : " · нет связи") + " — " + escapeHTML(role.description) + '</p>' +
-        '<div class="action-list">' + actions.map(action => {
-          const disabled = !canAct || !action.can;
-          const reason = !action.can ? "Не хватает ресурсов для действия." : !canAct ? status : "";
-          return '<button type="button" class="action-button" data-role="' + role.key + '" data-action="' + action.id + '" ' +
-            (disabled ? "disabled " : "") + 'title="' + escapeHTML(reason) + '"><b>' + escapeHTML(action.title) + '</b><span>' +
-            escapeHTML(action.text) + '</span><span class="action-lesson">Зачем: ' + escapeHTML(actionLesson(action)) + '</span><span class="effect">' + escapeHTML(action.note) + '</span></button>';
-        }).join("") + '</div><div class="role-status">' + escapeHTML(status) + '</div></article>';
+        '<div class="role-status">' + escapeHTML(status) + '</div></article>';
     }).join("");
   }
   function renderLog(game) {
@@ -421,11 +502,32 @@
       '<div class="log-entry"><b>Раунд ' + entry.round + " · " + escapeHTML(entry.title) + '</b>' + escapeHTML(entry.text) + '</div>'
     ).join("") : '<div class="empty-log">Здесь появятся решения команды.</div>';
   }
+  function renderChapter(game) {
+    const chapter = R.chapterFor(game);
+    $("#chapterDesk").classList.toggle("hidden", !chapter);
+    if (!chapter) {
+      $("#campaignTitle").textContent = "Путь ополчения";
+      return;
+    }
+    $("#campaignTitle").textContent = chapter.name;
+    $("#chapterTrail").innerHTML = R.CHAPTERS.map((item,index) =>
+      '<li class="'+(index+1<game.round?"passed":index+1===game.round?"current":"")+'"><span>'+(index+1)+'</span>'+escapeHTML(item.name)+'</li>').join("");
+    const after = {...game.tracks, supplies:Math.max(0, game.tracks.supplies-R.upkeepCost(game))};
+    const gaps = R.chapterGaps(game, after);
+    const progress = game.finished ? (game.won ? "Собор состоялся" : "Кампания завершена") : gaps.length ? "Ещё нужно: "+gaps.join(" · ") : "Сегодняшняя цель выполнима при текущих шкалах";
+    $("#chapterBrief").innerHTML = '<div><b>'+escapeHTML(chapter.goal)+'</b><p>'+escapeHTML(progress)+'</p></div>'+
+      '<div class="ledgers"><span>Грамоты <b>'+game.charters+' / 2</b></span><span>Расход в этом раунде <b>'+ (game.finished ? "—" : R.upkeepCost(game))+'</b></span>' +
+      (game.nextDebt ? '<span>Долг на следующий раунд <b>'+game.nextDebt+'</b></span>' : '')+'</div>';
+    const report = game.chapterReport;
+    $("#chapterReport").textContent = report && !game.finished ? "Прошлая глава · " + report : "";
+  }
   function renderGame() {
     const room = currentRoom, game = room.game;
     if (!game) { render(); return; }
-    $("#roomBadge").textContent = "Лобби " + room.code + (isHost() ? " · ведущий" : "");
-    $("#gameCloseButton").classList.toggle("hidden", !isHost());
+    renderChapter(game);
+    $(".room-mini").classList.toggle("hidden",solo());
+    $("#roomBadge").textContent = solo() ? "Тренировка · все роли ваши" : "Лобби " + room.code + (isHost() ? " · ведущий" : "");
+    $("#gameCloseButton").classList.toggle("hidden", solo() || !isHost());
     $("#miniCode").textContent = room.code;
     $("#roundNumber").textContent = game.round;
     const banner = $("#turnBanner");
@@ -435,6 +537,7 @@
       : game.phase === "intermission"
         ? "<strong>Между раундами.</strong> Прочитайте историческую вставку и отметьтесь, когда будете готовы продолжить."
         : "<strong>Текущая очередь.</strong> " + escapeHTML(waitingMessage());
+    if(!room.currentActor || !canControlActor())safeClose("forecast");
     renderRoute(game); renderTracks(game); renderPhase(game); renderRoles(game); renderLog(game);
   }
 
@@ -446,7 +549,7 @@
   if (socket) {
     socket.on("connect", () => {
       setConnection("Связь установлена", "online");
-      if (session) updateResumeCard();
+      updateResumeCard();
     });
     socket.on("disconnect", () => setConnection("Связь прервана · переподключаемся", "offline"));
     socket.on("connect_error", () => setConnection("Не удалось подключиться", "offline"));
@@ -485,7 +588,7 @@
     "Выйти",
     leaveRoom
   ));
-  $("#gameLeaveButton").addEventListener("click", () => confirm(
+  $("#gameLeaveButton").addEventListener("click", () => solo() ? confirm("Завершить тренировку?", "Тренировка не сохраняется. Ваша сетевая партия останется доступна.", "Выйти", exitPractice) : confirm(
     "Выйти из партии?",
     "Ваше место останется в партии, а ведущий сможет выбрать за вашу роль. При желании вы сможете вернуться по той же ссылке.",
     "Выйти",
@@ -509,9 +612,11 @@
     const force = event.target.closest("[data-force-continue]");
     if (force) confirm("Продолжить без остальных?", "Не все подключённые игроки отметились. Раунд будет завершён и появится следующее событие.", "Продолжить", forceContinue);
     const choice = event.target.closest("[data-choice]");
-    if (choice) eventChoice(Number(choice.dataset.choice));
+    const stop = event.target.closest("[data-stop]");
+    if(stop)story(Number(stop.dataset.stop));
+    if (choice) forecast(Number(choice.dataset.choice));
     const action = event.target.closest("[data-role][data-action]");
-    if (action) roleAction(action.dataset.role, action.dataset.action);
+    if (action) forecast(null,action.dataset.role, action.dataset.action);
     const kick = event.target.closest("[data-kick]");
     if (kick) confirm("Удалить игрока?", "Участник будет выведен из комнаты, а его место освободится.", "Удалить", () => request("lobby:kick", { playerId: kick.dataset.kick }, () => {}));
     const download = event.target.closest("[data-download-log]");
@@ -519,10 +624,12 @@
     if (event.target.id === "lobbyReadyButton") sendReady(!currentPlayer()?.ready);
     if (event.target.id === "lobbyStartButton") startGame();
     if (event.target.id === "lobbyCloseButton") confirm("Закрыть комнату для всех?", "Все участники выйдут, а приглашение перестанет работать.", "Закрыть комнату", closeRoom);
-    if (event.target.id === "rematchButton") confirm("Открыть новую партию?", "Текущая история останется в журнале этой комнаты до начала следующей партии.", "Новая партия", rematch);
+    if (event.target.id === "rematchButton" && solo()) rematch();
+    else if (event.target.id === "rematchButton") confirm("Открыть новую партию?", "Текущая история останется в журнале этой комнаты до начала следующей партии.", "Новая партия", rematch);
   });
 
   const roomFromLink = new URLSearchParams(window.location.search).get("room");
+  if (roomFromLink) enter(true);
   if (roomFromLink) $("#roomCodeInput").value = roomFromLink.toUpperCase().replace(/[^A-HJ-NP-Z2-9]/g, "").slice(0,8);
   let savedName = "";
   try { savedName = localStorage.getItem("zemsky-circle-player-name") || ""; } catch {}

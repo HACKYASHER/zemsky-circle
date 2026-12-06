@@ -53,6 +53,7 @@ app.use((req, res, next) => {
   next();
 });
 app.get("/health", (_req, res) => res.status(200).json({ ok: true, service: "zemsky-circle" }));
+app.get("/rules.js", (_req, res) => res.sendFile(path.join(ROOT, "rules.js")));
 app.use(express.static(PUBLIC_DIR, { index: "index.html", maxAge: 0, etag: true }));
 
 const httpServer = http.createServer(app);

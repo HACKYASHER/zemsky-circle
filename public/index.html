@@ -7,64 +7,34 @@
   <meta name="description" content="Кооперативная историческая онлайн-игра о Втором ополчении и Смутном времени.">
   <title>Земский круг — общая партия</title>
   <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/campaign.css">
 </head>
 <body>
+  <a class="skip" href="#main">К игре</a>
   <header class="topbar">
     <a class="brand" href="/" aria-label="Земский круг — на главную">
-      <span class="seal" aria-hidden="true">ЗК</span>
-      <span><small>кооперативная историческая игра</small><strong>Земский круг</strong></span>
+      <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" width="44" height="44" aria-hidden="true"><circle cx="24" cy="24" r="22"/><path d="M10 34h28M13 34V20l5 3V13l6-6 6 6v10l5-3v14M17 34V24h14v10M21 34v-5q3-5 6 0v5M24 13v6m-3-3h6"/></svg><strong>Земский круг</strong>
     </a>
     <nav class="topnav" aria-label="Справка">
       <button type="button" class="nav-button" data-open-dialog="rulesDialog">Правила</button>
-      <button type="button" class="nav-button" data-open-dialog="sourcesDialog">Хроника и источники</button>
+      <button type="button" class="nav-button" data-open-dialog="sourcesDialog">Хроника</button>
       <span class="connection-state" id="connectionState"><i></i><span>Подключаемся…</span></span>
     </nav>
   </header>
 
-  <main class="page">
+  <main class="page" id="main">
     <section class="screen home-screen" id="homeScreen">
-      <div class="home-hero">
-        <div class="hero-copy">
-          <p class="eyebrow">Осень 1611 — начало 1613 года</p>
-          <h1>Соберите<br><em>земский круг</em></h1>
-          <p class="hero-lede">Пройдите путь от Нижнего Новгорода до Москвы и помогите разным землям договориться о будущем страны.</p>
-          <div class="hero-tags"><span>2–4 игрока</span><span>6 раундов</span><span>Общие решения</span></div>
-          <div class="route-art" aria-label="Маршрут игры: Нижний Новгород — Ярославль — Москва — Земский собор">
-            <div class="route-art-line"></div>
-            <div class="route-art-stop"><b>Н</b><span>Нижний</span></div>
-            <div class="route-art-stop"><b>Я</b><span>Ярославль</span></div>
-            <div class="route-art-stop"><b>М</b><span>Москва</span></div>
-            <div class="route-art-stop"><b>С</b><span>Собор</span></div>
-          </div>
+      <div class="opening">
+        <p class="era">Смутное время &nbsp; · &nbsp; 1611–1613</p>
+        <h1>Земский<br>круг</h1>
+        <p class="intro">Проведите обоз, заручитесь поддержкой городов и созовите Земский собор. У вас шесть глав и четыре роли.</p>
+        <div class="starts">
+          <button id="online" class="gold">Играть с друзьями <span>→</span></button>
+          <button id="practice" class="glass">Тренировка</button>
         </div>
-        <div class="entry-card">
-          <div class="entry-card-head">
-            <p class="eyebrow">Онлайн-партия</p>
-            <h2>Встречаемся в лобби</h2>
-            <p>Один игрок создаёт комнату и отправляет приглашение остальным.</p>
-          </div>
-          <label for="playerName">Ваше имя</label>
-          <input id="playerName" maxlength="22" autocomplete="nickname" placeholder="Например, Мария">
-          <button class="button button-primary button-wide" id="createRoomButton" type="button">Создать лобби <span aria-hidden="true">→</span></button>
-          <div class="entry-divider"><span>или войти по коду</span></div>
-          <label for="roomCodeInput">Код приглашения</label>
-          <div class="join-row">
-            <input id="roomCodeInput" maxlength="8" autocomplete="off" placeholder="8 символов" aria-label="Код приглашения">
-            <button class="button button-secondary" id="joinRoomButton" type="button">Войти</button>
-          </div>
-          <div class="resume-card hidden" id="resumeCard">
-            <div><strong id="resumeTitle">Сохранённая партия</strong><span id="resumeText">Вернитесь в свою комнату.</span></div>
-            <button type="button" class="button button-secondary" id="resumeButton">Открыть</button>
-            <button type="button" class="text-button" id="forgetButton">Забыть</button>
-          </div>
-          <p class="entry-footnote" id="serverHint">Комнаты закрытые: войти можно только по приглашению. Ссылка на комнату содержит код доступа.</p>
-        </div>
+        <button id="byCode">Войти по коду</button>
       </div>
-      <div class="home-bottom">
-        <div class="feature"><span class="feature-mark">01</span><div><b>Одна команда</b><p>Решения и общий итог зависят от всех игроков.</p></div></div>
-        <div class="feature"><span class="feature-mark">02</span><div><b>Каждый ход виден</b><p>Если ходит другой участник, вы увидите, кого ждёт игра.</p></div></div>
-        <div class="feature"><span class="feature-mark">03</span><div><b>История между раундами</b><p>Короткие факты связывают игровые решения с событиями эпохи.</p></div></div>
-      </div>
+      <nav class="trail" aria-label="Открыть историческую справку о месте"></nav>
     </section>
 
     <section class="screen lobby-screen hidden" id="lobbyScreen">
@@ -93,7 +63,7 @@
 
     <section class="screen game-screen hidden" id="gameScreen">
       <div class="game-head">
-        <div><p class="eyebrow" id="roomBadge">Общая партия</p><h1>Путь ополчения</h1></div>
+        <div><p class="eyebrow" id="roomBadge">Общая партия</p><h1 id="campaignTitle">Путь ополчения</h1></div>
         <div class="game-head-actions">
           <span class="round-badge">Раунд <b id="roundNumber">1</b><span>/ 6</span></span>
           <button type="button" class="button button-quiet" id="gameLeaveButton">Выйти</button>
@@ -101,6 +71,11 @@
         </div>
       </div>
       <div class="turn-banner" id="turnBanner" aria-live="polite"></div>
+      <section id="chapterDesk" class="chapter-desk hidden" aria-label="Цель раунда">
+        <ol id="chapterTrail"></ol>
+        <div id="chapterBrief"></div>
+        <p id="chapterReport"></p>
+      </section>
       <div class="game-layout">
         <aside class="left-rail">
           <section class="panel route-panel">
@@ -134,10 +109,39 @@
     </section>
   </main>
 
+  <dialog class="modal entry-card" id="entry" aria-labelledby="entryTitle">
+    <div class="modal-head"><h2 id="entryTitle">Игра с друзьями</h2><button class="modal-close" data-close-dialog="entry" aria-label="Закрыть">×</button></div>
+    <div class="modal-body">
+          <label for="playerName">Ваше имя</label>
+          <input id="playerName" maxlength="22" autocomplete="nickname" placeholder="Например, Мария">
+          <button class="button button-primary button-wide" id="createRoomButton" type="button">Создать лобби <span aria-hidden="true">→</span></button>
+          <div class="entry-divider"><span>или войти по коду</span></div>
+          <label for="roomCodeInput">Код приглашения</label>
+          <div class="join-row">
+            <input id="roomCodeInput" maxlength="8" autocomplete="off" placeholder="8 символов" aria-label="Код приглашения">
+            <button class="button button-secondary" id="joinRoomButton" type="button">Войти</button>
+          </div>
+          <div class="resume-card hidden" id="resumeCard">
+            <div><strong id="resumeTitle">Сохранённая партия</strong><span id="resumeText">Вернитесь в свою комнату.</span></div>
+            <button type="button" class="button button-secondary" id="resumeButton">Открыть</button>
+            <button type="button" class="text-button" id="forgetButton">Забыть</button>
+          </div>
+          <p class="entry-footnote" id="serverHint">Комнаты закрытые: войти можно только по приглашению. Ссылка на комнату содержит код доступа.</p>
+
+    <p id="entryError" role="alert"></p></div>
+  </dialog>
+  <dialog class="modal" id="place" aria-labelledby="placeName">
+    <div class="modal-head"><h2 id="placeName"></h2><button class="modal-close" data-close-dialog="place" aria-label="Закрыть">×</button></div>
+    <div class="modal-body" id="placeStory"></div>
+  </dialog>
+  <dialog class="modal" id="forecast" aria-labelledby="decision">
+    <div class="modal-head"><div><p class="eyebrow">Прогноз хода</p><h2 id="decision"></h2></div><button class="modal-close" data-close-dialog="forecast" aria-label="Закрыть">×</button></div>
+    <div class="modal-body"><div id="outcome"></div><div class="modal-actions"><button class="button button-secondary" data-close-dialog="forecast">Сравнить варианты</button><button class="button button-primary" id="commitMove">Подтвердить ход</button></div></div>
+  </dialog>
   <dialog class="modal" id="rulesDialog">
     <div class="modal-head"><div><p class="eyebrow">Памятка</p><h2>Как играть</h2></div><button class="modal-close" type="button" data-close-dialog="rulesDialog" aria-label="Закрыть">×</button></div>
     <div class="modal-body">
-      <p>«Земский круг» — совместная партия для 2–4 игроков. Ведущий создаёт лобби, остальные входят по коду. В начале партии игроки отмечают готовность; роли и решения распределяются по очереди.</p>
+      <p>В тренировке вы принимаете все решения сами. В сетевой партии играют 2–4 человека. Нажмите на вариант, чтобы увидеть прогноз, затем подтвердите ход или вернитесь к выбору. Ведущий создаёт лобби, остальные входят по коду. В начале партии игроки отмечают готовность; роли и решения распределяются по очереди.</p>
       <div class="rules-grid">
         <div class="rule-tile"><b>Событие</b><span>В каждом раунде один назначенный игрок выбирает один из двух ответов.</span></div>
         <div class="rule-tile"><b>Четыре роли</b><span>Староста, казначей, воевода и посланник выполняют по одному действию. Остальные видят, чей ход сейчас ждёт игра.</span></div>
@@ -145,7 +149,9 @@
         <div class="rule-tile"><b>Снабжение дорожает</b><span>После 1–2 раундов лагерь расходует 1 запас, после 3–4 — 2, после 5–6 — 3. Если угроза достигла 4, добавляется ещё 1 запас на охрану.</span></div>
         <div class="rule-tile"><b>Восстановление связи</b><span>Обновите страницу или откройте ссылку повторно на том же устройстве. В течение двух минут ход ждёт отключившегося участника; затем ведущий сможет выбрать за него.</span></div>
       </div>
-      <h3>Победа</h3><p>В конце шестого раунда команда должна дойти до Земского собора, сохранить не менее 2 запасов, 4 поддержки и 4 согласия, а угрозу удержать на уровне 4 или ниже. Партия заканчивается поражением, если угроза достигает 6 или поддержка либо согласие падают до нуля.</p>
+      <h3>Кампания</h3><p>У каждой главы своя цель. Если до финала команда её упустит, она теряет 1 поддержку, а угроза растёт на 1. Долг за припасы выплачивается в конце следующего раунда.</p>
+      <h3>Победа</h3><p>Чтобы созвать Собор, соберите две грамоты и дойдите до Москвы. После расходов последней главы должны остаться 3 запаса, 5 поддержки и 5 согласия. Угроза не выше 3. Угроза 6 или ноль поддержки либо согласия сразу завершают партию.</p>
+      <details><summary>Если партия начата до обновления</summary><p>В ней действуют прежние условия. На Соборе нужны 2 запаса после расходов, по 4 поддержки и согласия и угроза не выше 4.</p></details>
       <h3>Шкалы</h3><ul><li>Запасы — продовольствие и средства для движения.</li><li>Поддержка — готовность городов помогать.</li><li>Согласие — способность действовать вместе.</li><li>Угроза — риск потерять порядок; здесь меньше — лучше.</li></ul>
     </div>
   </dialog>

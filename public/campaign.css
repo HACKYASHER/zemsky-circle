@@ -1,0 +1,197 @@
+body { background:#0c1d20; color-scheme:light; }
+body:before { content:""; position:fixed; inset:0; z-index:-1; background:linear-gradient(#081d22bb,#081b20f5),url(winter.webp) center/cover; }
+body:has(.home-screen:not(.hidden)):before { background:linear-gradient(0deg,#06181ff7,transparent 31%,transparent 72%,#061820bc),linear-gradient(90deg,#05191ef2, #071e2488 36%,transparent 70%),url(winter.webp) 57% center/cover; }
+.skip {position:absolute;top:-60px;padding:12px;background:white;z-index:10}
+.skip:focus{top:0}
+.topbar,.page {width:min(89%,1560px)}
+.topbar {min-height:86px}
+.brand svg,.era,.trail span {color:#f4ce84}
+.brand strong{letter-spacing:-.03em;font-size:24px}
+.topnav {gap:18px}
+.nav-button {font:15px Georgia;border:none}
+.connection-state {font-size:12px;color:#fff}
+.page:has(.home-screen:not(.hidden)){margin:0 auto}
+.home-screen{min-height:calc(100svh - 86px);display:grid;grid-template-rows:1fr auto;align-items:center;color:#fff4db}
+.opening {padding:6vh 0 5vh;max-width:520px}
+.era,.trail span {font:700 12px/1.4 Arial;letter-spacing:.17em;text-transform:uppercase}
+.era {display:flex;align-items:center;gap:14px;margin:0}
+.era:before {content:"";width:42px;border-top:1px solid}
+.opening h1 {font:500 clamp(86px,min(9.6vw,14vh),160px)/.88 Georgia;letter-spacing:-.06em;margin:24px 0 30px;color:#fff1d3}
+.intro {max-width:420px;font:clamp(17px,1.45vw,22px)/1.45 Georgia;margin:0 0 30px;text-shadow:0 2px 10px #00171a}
+.starts {display:flex;gap:12px;flex-wrap:wrap}
+.starts button,#byCode,.trail button {min-height:46px;transition:transform .18s ease-out,background-color .18s,color .18s}
+.starts button {padding:0 24px;border-radius:7px;min-height:55px;font:600 15px Arial}
+.gold {background:#f3cb82;color:#1c2926;border:1px solid #ffdf9c}
+.gold span{margin-left:18px;font-size:20px}
+.glass {background:#102329a6;border:1px solid #fff0cc80;color:#fff7e3}
+#byCode {color:#ffebc3;background:none;border:none;padding:0;font:14px Arial;text-decoration:underline;text-underline-offset:5px}
+.trail {display:flex;align-items:center;gap:0;padding:20px 0 4vh}
+.trail button {padding:0;display:flex;gap:12px;align-items:center;text-align:left;background:none;border:0;color:#fff3d6;font:clamp(14px,1.35vw,21px) Georgia}
+.trail button:not(:last-child){flex:1}
+.trail button:not(:last-child):after {content:"";flex:1;border-top:1px solid #f0d79966;margin:0 1.5vw 0 .6vw}
+.trail span {display:grid;place-items:center;width:36px;height:36px;letter-spacing:0;border:1px solid #dbb670aa;border-radius:50%;background:#11282aab}
+.entry-card.modal {width:min(94%,460px);margin:auto;padding:0}
+.modal::backdrop {background:#051618b8;backdrop-filter:blur(5px)}
+.modal[open]{animation:unfold .22s cubic-bezier(.16,1,.3,1)}
+@keyframes unfold {from{opacity:0;transform:translateY(9px) scale(.98)}}
+.button,.nav-button,.modal-close,input {min-height:44px;font-size:14px}
+.modal-close{min-width:44px}
+.modal-body,label,.modal-body p,.modal-body span,.rule-tile span{font-size:14px;line-height:1.5}
+#entryError,.loss{color:#963624}
+.gain {color:#236744}
+.delta{display:flex;justify-content:space-between;padding:10px 0;border-top:1px solid #203e3726;font:16px Arial}
+.delta b{font-variant-numeric:tabular-nums}
+.game-layout{grid-template-columns:minmax(225px,1fr) minmax(410px,2.5fr) minmax(230px,1fr);gap:18px}
+.panel,.phase-card,.role-card{border-radius:10px}
+.phase-card p,.choice-button b,.role-title-row h3,.panel .player-info b{font-size:16px}
+.phase-card p{line-height:1.45}
+.choice-button{padding:16px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.choice-button span,.choice-button .choice-reason,.choice-button strong,.learning-note,.track-label,.route-name,.turn-banner,.log-entry,.modal-body .button,.role-owner,.role-status,.small,.lobby-note,.entry-footnote {font:14px/1.45 Arial}
+.choice-button span,.choice-button .choice-reason,.phase-note,.track-foot,.route-hint,.route-date,.log-entry,.log-entry b,.lobby-note,.entry-footnote {color:#515c50!important}
+.choice-button strong,.log-entry b,.track-label{font-weight:700}
+.choice-button strong{margin-top:auto}
+.choice-button:disabled{opacity:.74}
+.choice-grid{margin-bottom:16px}
+.track-foot,.route-hint,.route-date,.log-entry b,.phase-note,.role-section-head p,.phase-wait,.ready-list,.room-mini .small{font:12px/1.45 Arial!important}
+.track-row{margin:18px 0}
+.track-bar{height:9px;margin:9px 0}
+.track-mark{height:17px;box-shadow:0 0 0 1px #fff4dba6}
+.track-mark.threat.threshold-6{background:#992f1e}
+.track-value{font-size:18px}
+.route-dot{padding:0}
+.role-card.active {background:#30493d;border-color:#ebc174}
+.role-owner,.role-status,.role-section-head p{color:#d4dacd}
+.role-status {padding-left:41px}
+.role-card.unavailable{opacity:.78}
+.game-head-actions,.game-head{flex-wrap:wrap}
+.game-head-actions .button{font-size:12px}
+.toast{font-size:14px}
+@media(hover:hover) and (pointer:fine){
+ .starts button:hover,.trail button:hover{transform:translateY(-2px)}
+ .gold:hover{background:#ffdc99}
+ .glass:hover{background:#214248}
+ .trail button:hover span{background:#efcb89;color:#122525}
+}
+button:not(:disabled):active{transform:scale(.97)}
+@media(max-width:1140px){
+ .game-layout{grid-template-columns:230px minmax(0,1fr)}
+ .right-rail{grid-column:1/-1;grid-template-columns:1fr 1fr}
+ .topbar,.page{width:93%}
+}
+@media(max-width:800px){
+ .game-layout{grid-template-columns:minmax(0,1fr)}
+ .topbar{flex-direction:row;align-items:center;gap:4px}
+ .topnav{width:auto;gap:2px}
+ .connection-state{display:none}
+ .trail{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+ .trail button:not(:last-child):after{display:none}
+ .home-screen{min-height:calc(100svh - 74px)}
+ .opening h1{font-size:clamp(70px,14vw,102px)}
+ .left-rail{grid-row:1;grid-template-columns:1fr}
+ .main-rail{grid-row:2}
+ .route-panel{display:none}
+ .tracks-panel h2,.tracks-panel .eyebrow{display:none}
+ #trackList{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+ .track-row{margin:0}
+ .track-label,.track-foot{font-size:11px!important}
+ .right-rail{grid-template-columns:1fr}
+}
+@media(max-width:600px){
+ body:has(.home-screen:not(.hidden)):before{background:linear-gradient(#05171c99,#07171e0d 26%,#071a20e3 55%,#071a20 80%),url(winter.webp) 76% top/auto 63% no-repeat}
+ .topbar,.page{width:91%}
+ .brand{gap:5px}
+ .brand strong{font-size:17px}
+ .brand svg{width:32px}
+ .nav-button{font-size:12px;padding:6px}
+ .opening{padding:24svh 0 0}
+ .opening h1{margin:12px 0 20px;font-size:clamp(61px,17vw,88px)}
+ .intro{font-size:17px;margin-bottom:20px}
+ .starts button{flex:auto;font-size:13px;min-height:48px;padding:0 11px}
+ .gold span{margin-left:4px}
+ .trail button{gap:6px;font-size:13px}
+ .trail span{width:25px;height:25px;font-size:10px;flex-shrink:0}
+ .trail{padding:12px 0 20px;border-top:1px solid #efd7a34d}
+ .era{font-size:10px}
+ .modal-actions{flex-direction:column-reverse;align-items:stretch}
+ .game-head-actions{justify-content:flex-start;gap:5px}
+ .game-head-actions .button{padding:7px}
+ .tracks-panel{padding:12px}
+ .role-grid,.choice-grid{grid-template-columns:1fr}
+ .modal-body{padding:16px}
+ .track-top{flex-wrap:wrap}
+}
+@media(prefers-reduced-motion:reduce){
+ *,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+}
+
+/* Parchment play surface and chapter index */
+body:has(.game-screen:not(.hidden),.lobby-screen:not(.hidden)) { background:#ede5d3; }
+body:has(.game-screen:not(.hidden),.lobby-screen:not(.hidden)):before {
+  background:radial-gradient(ellipse at top,#faf4e9 10%,#ede5d3 75%);
+}
+body:has(.game-screen:not(.hidden),.lobby-screen:not(.hidden)) .topbar {
+  color:#1d382f;border-color:#362e261e;
+}
+body:has(.game-screen:not(.hidden),.lobby-screen:not(.hidden)) :is(.nav-button,.connection-state) {color:#263d33}
+body:has(.game-screen:not(.hidden),.lobby-screen:not(.hidden)) .brand svg {color:#845c29}
+.opening {padding-left:clamp(0px,3vw,54px);border-left:1px solid #d2a65c55}
+.opening h1{font-size:clamp(76px,9vw,144px);font-weight:700}
+.trail {border-block-start:1px solid #e9d6a54d}
+.trail span {width:9px;height:9px;background:#f2cc84;border:0;flex:none}
+.game-screen,.lobby-screen{color:#223d31}
+.game-head h1,.screen-heading h1,.role-section-head h2{color:#223d31}
+.game-head .eyebrow,.lobby-screen .eyebrow{color:#7a572f}
+.game-head-actions .button,.round-badge,.round-badge b,.round-badge span,.lobby-screen .button-quiet{color:#293c31;border-color:#483f322e}
+.turn-banner{background:#fff8e9;color:#364235;border-color:#755b372e}
+.turn-banner strong{color:#724720}
+.chapter-desk{margin:0 0 18px;border-block:1px solid #5848324d;background:#f9f2e5}
+#chapterTrail {display:grid;grid-template-columns:repeat(6,1fr);list-style:none;gap:0;padding:0;margin:0}
+#chapterTrail li{display:flex;align-items:center;gap:8px;padding:12px 10px;font:600 12px/1.25 Arial,sans-serif;border-bottom:2px solid #cdc2ac;color:#625e54}
+#chapterTrail li span{display:grid;place-items:center;border-radius:50%;width:21px;height:21px;flex:none;background:#ebe2d0;color:#544235}
+#chapterTrail .current{background:#25493b;color:#fff6df;border-color:#c3964f}
+#chapterTrail .current span{background:#e6c487;color:#1d3027}
+#chapterTrail .passed{color:#2d5040;border-color:#72917c}
+#chapterBrief{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:14px 15px;font:14px/1.45 Arial,sans-serif}
+#chapterBrief p,#chapterReport{margin:5px 0 0;color:#525748}
+#chapterReport{padding:0 15px 12px;font:12px/1.45 Arial,sans-serif}
+#chapterReport:empty{display:none}
+.ledgers{display:flex;gap:16px;flex-wrap:wrap;font-size:12px}
+.ledgers span{display:grid;gap:3px}
+.ledgers b{font:700 22px Georgia;color:#234a39}
+.game-layout{grid-template-columns:minmax(210px,1fr) minmax(410px,2.65fr) minmax(200px,.95fr)}
+.game-layout .panel,.lobby-screen .panel{background:#f9f2e5;border:1px solid #a394783f;box-shadow:none}
+.phase-card{background:#fff9ee;border-color:#a3947855;box-shadow:0 8px 20px #62432518}
+.phase-card:after{display:none}
+.phase-card .choice-button{background:#fffdf7;border-color:#a89776a1}
+.phase-card .choice-button:hover:not(:disabled){background:#f5ead3}
+.role-card,.role-card.active{background:#f8f1e3;color:#263930;border:1px solid #a3947855}
+.role-card.active{background:#e3eddf;border:1px solid #688d74}
+.role-title-row h3,.role-owner,.role-status,.role-section-head p,.game-footer,.lobby-bottom{color:#334a3e}
+.role-icon{color:#315441;border-color:#879e7f}
+.role-card.unavailable{opacity:1}
+.role-card.done{opacity:.83}
+.track-mark.support.threshold-5,.track-mark.unity.threshold-5,.track-mark.threat.threshold-3{left:50%}
+.game-footer .text-button,.lobby-bottom .text-button{color:#214f3a}
+#entryError:empty{display:none}
+@media(max-width:1140px){.game-layout{grid-template-columns:220px minmax(0,1fr)}}
+@media(max-width:800px){
+ .game-layout{grid-template-columns:minmax(0,1fr)}
+ #chapterTrail li:not(.current){font-size:0;gap:0;justify-content:center}
+ #chapterTrail{grid-template-columns:repeat(6,auto)}
+ #chapterTrail li{padding:8px 5px}
+ #chapterTrail li span{font-size:11px}
+ #chapterBrief{flex-wrap:wrap;padding:10px}
+ .opening{padding-left:0;border:0}
+}
+@media(max-width:480px){
+ .lobby-screen .player-row,.lobby-screen .panel-title-row{flex-wrap:wrap}
+ .game-head h1{font-size:clamp(29px,8vw,40px)}
+ .game-head{gap:8px}
+ .lobby-layout .panel,.phase-card{padding:16px}
+ .game-screen .turn-banner{padding:7px 10px;margin-bottom:10px;font-size:12px}
+ .chapter-desk{margin-bottom:10px}
+ .game-layout{gap:10px}
+ #trackList{gap:9px 12px}
+ .track-bar{margin:5px 0}
+ .track-foot{font-size:10px!important}
+}
